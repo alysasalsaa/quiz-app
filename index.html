@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quiz App</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: #0f172a;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1rem;
+    }
+
+    .screen { width: 100%; max-width: 600px; display: none; }
+    .screen.active { display: flex; flex-direction: column; gap: 1.25rem; }
+
+    /* ── HOME ── */
+    .home-header { text-align: center; }
+    .home-header h1 { font-size: 2rem; font-weight: 800; margin-bottom: 0.4rem; }
+    .home-header p  { color: #94a3b8; font-size: 0.9rem; }
+
+    .quiz-cards { display: flex; flex-direction: column; gap: 10px; }
+
+    .quiz-card {
+      background: #1e293b;
+      border: 1.5px solid #334155;
+      border-radius: 14px;
+      padding: 1.1rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      gap: 1rem;
+    }
+    .quiz-card:hover { border-color: #6366f1; background: #1e2a3a; }
+    .quiz-card.selected { border-color: #6366f1; background: #1e1b4b; }
+
+    .qc-left { display: flex; align-items: center; gap: 12px; }
+    .qc-icon { font-size: 1.75rem; }
+    .qc-title { font-weight: 700; font-size: 0.95rem; }
+    .qc-meta  { font-size: 0.72rem; color: #64748b; margin-top: 2px; }
+    .qc-badge {
+      font-size: 0.7rem; font-weight: 700;
+      padding: 3px 10px; border-radius: 999px;
+      background: rgba(99,102,241,0.15);
+      color: #a5b4fc;
+      white-space: nowrap;
+    }
+
+    /* ── QUIZ ── */
+    .quiz-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .progress-wrap { flex: 1; }
+    .progress-label { font-size: 0.72rem; color: #64748b; margin-bottom: 4px; }
+    .progress-bar {
+      height: 5px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: #6366f1;
+      border-radius: 999px;
+      transition: width 0.3s;
+    }
+
+    .timer-badge {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 0.35rem 0.75rem;
+      font-size: 0.85rem;
+      font-weight: 700;
+      font-family: monospace;
+      color: #a5b4fc;
+      white-space: nowrap;
+    }
+    .timer-badge.warn { color: #ef4444; border-color: #ef4444; background: #450a0a22; }
+
+    .question-card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 1.5rem;
+    }
+
+    .q-meta {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #64748b;
+      margin-bottom: 0.75rem;
+    }
+
+    .q-text {
+      font-size: 1.05rem;
+      font-weight: 600;
+      line-height: 1.55;
+      color: #f1f5f9;
+    }
+
+    .options { display: flex; flex-direction: column; gap: 8px; }
+
+    .option-btn {
+      width: 100%;
+      background: #0f172a;
+      border: 1.5px solid #334155;
+      border-radius: 12px;
+      color: #e2e8f0;
+      font-size: 0.9rem;
+      font-weight: 500;
+      padding: 0.85rem 1rem;
+      text-align: left;
+      cursor: pointer;
+      font-family: inherit;
+      transition: border-color 0.12s, background 0.12s, color 0.12s;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .option-btn:hover:not(:disabled) { border-color: #6366f1; background: #1e1b4b22; color: #f8fafc; }
+    .option-btn:disabled { cursor: default; }
+    .option-btn.correct { border-color: #22c55e; background: #052e1644; color: #86efac; }
+    .option-btn.wrong   { border-color: #ef4444; background: #450a0a44; color: #fca5a5; }
+
+    .opt-letter {
+      width: 26px; height: 26px;
+      border-radius: 6px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.72rem;
+      font-weight: 700;
+      flex-shrink: 0;
+      color: #64748b;
+      transition: background 0.12s, color 0.12s, border-color 0.12s;
+    }
+    .option-btn.correct .opt-letter { background: #22c55e; color: #fff; border-color: #22c55e; }
+    .option-btn.wrong   .opt-letter { background: #ef4444; color: #fff; border-color: #ef4444; }
+
+    .feedback-msg {
+      font-size: 0.8rem;
+      font-weight: 600;
+      min-height: 1.2rem;
+      color: #64748b;
+    }
+    .feedback-msg.ok  { color: #22c55e; }
+    .feedback-msg.err { color: #ef4444; }
+
+    /* ── RESULT ── */
+    .result-card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 20px;
+      padding: 2rem;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.25rem;
+    }
+
+    .result-icon { font-size: 3.5rem; }
+    .result-title { font-size: 1.6rem; font-weight: 800; }
+    .result-sub { color: #94a3b8; font-size: 0.9rem; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      width: 100%;
+    }
+
+    .stat-box {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 0.9rem;
+    }
+    .stat-val { font-size: 1.5rem; font-weight: 800; color: #a5b4fc; }
+    .stat-lbl { font-size: 0.65rem; color: #64748b; text-transform: uppercase; letter-spacing: 0.06em; margin-top: 2px; }
+
+    .share-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    /* ── BUTTONS ── */
+    button.btn {
+      border: none;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      padding: 0.7rem 1.5rem;
+      cursor: pointer;
+      font-family: inherit;
+      transition: opacity 0.15s, transform 0.08s;
+    }
+    button.btn:active { transform: scale(0.97); }
+    .btn-primary  { background: #6366f1; color: #fff; }
+    .btn-primary:hover  { opacity: 0.88; }
+    .btn-ghost { background: #1e293b; border: 1px solid #334155; color: #94a3b8; }
+    .btn-ghost:hover { background: #273549; color: #f8fafc; }
+    .btn-twitter { background: #1d9bf0; color: #fff; }
+    .btn-twitter:hover { opacity: 0.88; }
+    .btn-copy { background: #334155; color: #f8fafc; }
+    .btn-copy:hover { background: #475569; }
+  </style>
+</head>
+<body>
+
+  <!-- HOME screen -->
+  <div class="screen active" id="screen-home">
+    <div class="home-header">
+      <h1>🧠 Quiz App</h1>
+      <p>Choose a quiz to test your knowledge</p>
+    </div>
+    <div class="quiz-cards" id="quiz-cards"></div>
+    <button class="btn btn-primary" onclick="startQuiz()" style="width:100%;">Start Quiz →</button>
+  </div>
+
+  <!-- QUIZ screen -->
+  <div class="screen" id="screen-quiz">
+    <div class="quiz-topbar">
+      <div class="progress-wrap">
+        <div class="progress-label" id="progress-label">Question 1 of 10</div>
+        <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+      </div>
+      <div class="timer-badge" id="timer-badge">00:00</div>
+    </div>
+
+    <div class="question-card">
+      <div class="q-meta" id="q-meta">Question</div>
+      <div class="q-text" id="q-text"></div>
+    </div>
+
+    <div class="options" id="options"></div>
+    <div class="feedback-msg" id="feedback-msg"></div>
+  </div>
+
+  <!-- RESULT screen -->
+  <div class="screen" id="screen-result">
+    <div class="result-card">
+      <div class="result-icon" id="result-icon"></div>
+      <div class="result-title" id="result-title"></div>
+      <div class="result-sub" id="result-sub"></div>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-val" id="stat-score"></div>
+          <div class="stat-lbl">Score</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="stat-time"></div>
+          <div class="stat-lbl">Time</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="stat-pct"></div>
+          <div class="stat-lbl">Accuracy</div>
+        </div>
+      </div>
+      <div class="share-row">
+        <button class="btn btn-twitter" onclick="shareTwitter()">🐦 Share on X</button>
+        <button class="btn btn-copy"    onclick="copyResult()">📋 Copy Result</button>
+      </div>
+      <div style="display:flex;gap:8px;width:100%;">
+        <button class="btn btn-ghost" style="flex:1" onclick="goHome()">← Choose Quiz</button>
+        <button class="btn btn-primary" style="flex:1" onclick="retryQuiz()">↺ Retry</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ── Quiz data ── */
+    const QUIZZES = [
+      {
+        id: 'html',
+        icon: '🌐',
+        title: 'HTML Basics',
+        desc: '10 questions · Easy',
+        pass: 60,
+        questions: [
+          { q: 'What does HTML stand for?', options: ['HyperText Markup Language','HyperText Machine Language','HyperTransfer Markup Language','HighText Markup Language'], answer: 0 },
+          { q: 'Which tag is used to create a hyperlink?', options: ['<link>','<href>','<a>','<url>'], answer: 2 },
+          { q: 'Which HTML element defines the title of a document?', options: ['<meta>','<head>','<title>','<header>'], answer: 2 },
+          { q: 'What is the correct HTML element for inserting a line break?', options: ['<break>','<lb>','<br>','<newline>'], answer: 2 },
+          { q: 'Which attribute specifies a unique id for an HTML element?', options: ['class','name','id','key'], answer: 2 },
+          { q: 'Which HTML element is used to define important text?', options: ['<i>','<b>','<strong>','<em>'], answer: 2 },
+          { q: 'What is the correct HTML for creating a checkbox?', options: ['<input type="check">','<input type="checkbox">','<checkbox>','<check>'], answer: 1 },
+          { q: 'Which HTML tag is used to define an unordered list?', options: ['<ol>','<list>','<ul>','<dl>'], answer: 2 },
+          { q: 'The <canvas> element is used to draw graphics via ___?', options: ['CSS','HTML','JavaScript','SVG'], answer: 2 },
+          { q: 'Which doctype declaration is correct for HTML5?', options: ['<!DOCTYPE html5>','<!DOCTYPE HTML PUBLIC>','<!DOCTYPE html>','<DOCTYPE html>'], answer: 2 },
+        ]
+      },
+      {
+        id: 'css',
+        icon: '🎨',
+        title: 'CSS Fundamentals',
+        desc: '10 questions · Easy',
+        pass: 60,
+        questions: [
+          { q: 'What does CSS stand for?', options: ['Colorful Style Sheets','Creative Style Sheets','Cascading Style Sheets','Computer Style Sheets'], answer: 2 },
+          { q: 'Which property changes the text color?', options: ['text-color','font-color','color','background-color'], answer: 2 },
+          { q: 'How do you add a background color in CSS?', options: ['color: red','bg-color: red','background-color: red','background: color(red)'], answer: 2 },
+          { q: 'Which CSS property controls text size?', options: ['text-size','font-size','text-style','font-style'], answer: 1 },
+          { q: 'What is the default value of the position property?', options: ['relative','absolute','fixed','static'], answer: 3 },
+          { q: 'Which property is used to make a flex container?', options: ['display: flex','position: flex','flex: true','layout: flex'], answer: 0 },
+          { q: 'What does z-index control?', options: ['Zoom level','Horizontal position','Stack order','Opacity'], answer: 2 },
+          { q: 'Which selector targets elements with a specific class?', options: ['#class','*class','.class','@class'], answer: 2 },
+          { q: 'What is the box model order from outside in?', options: ['Content, Padding, Border, Margin','Margin, Border, Padding, Content','Padding, Margin, Border, Content','Border, Padding, Margin, Content'], answer: 1 },
+          { q: 'Which property adds space inside an element\'s border?', options: ['margin','spacing','padding','border-spacing'], answer: 2 },
+        ]
+      },
+      {
+        id: 'js',
+        icon: '⚡',
+        title: 'JavaScript',
+        desc: '10 questions · Medium',
+        pass: 60,
+        questions: [
+          { q: 'Which keyword declares a block-scoped variable in JavaScript?', options: ['var','let','define','variable'], answer: 1 },
+          { q: 'What does === check in JavaScript?', options: ['Value only','Type only','Value and type','Reference'], answer: 2 },
+          { q: 'What does typeof null return?', options: ['"null"','"undefined"','"object"','"boolean"'], answer: 2 },
+          { q: 'Which method converts a JSON string to a JavaScript object?', options: ['JSON.parse()','JSON.stringify()','JSON.convert()','JSON.decode()'], answer: 0 },
+          { q: 'What does NaN stand for?', options: ['Null and None','Not a Number','Negative and Null','New and Named'], answer: 1 },
+          { q: 'Which array method adds an element to the end?', options: ['unshift()','append()','push()','add()'], answer: 2 },
+          { q: 'What will "2" + 2 return?', options: ['4','"22"','NaN','Error'], answer: 1 },
+          { q: 'Which method removes the last element from an array?', options: ['pop()','push()','shift()','slice()'], answer: 0 },
+          { q: 'What is a closure in JavaScript?', options: ['A loop that closes itself','A function with access to its outer scope','A way to end a function','A closed network request'], answer: 1 },
+          { q: 'Which method is used to select an element by its id in the DOM?', options: ['querySelector()','getElementById()','getElement()','selectById()'], answer: 1 },
+        ]
+      },
+    ];
+
+    /* ── State ── */
+    let selectedQuizIdx = 0;
+    let currentQuiz     = null;
+    let currentQ        = 0;
+    let score           = 0;
+    let startTime       = null;
+    let timerInterval   = null;
+    let answered        = false;
+
+    /* ── Screens ── */
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById('screen-' + id).classList.add('active');
+    }
+
+    /* ── Home ── */
+    function renderHome() {
+      const container = document.getElementById('quiz-cards');
+      container.innerHTML = '';
+      QUIZZES.forEach((quiz, i) => {
+        const card = document.createElement('div');
+        card.className = 'quiz-card' + (i === selectedQuizIdx ? ' selected' : '');
+        card.innerHTML = `
+          <div class="qc-left">
+            <div class="qc-icon">${quiz.icon}</div>
+            <div>
+              <div class="qc-title">${quiz.title}</div>
+              <div class="qc-meta">${quiz.desc} · Pass: ${quiz.pass}%</div>
+            </div>
+          </div>
+          <div class="qc-badge">${quiz.questions.length} Qs</div>
+        `;
+        card.addEventListener('click', () => { selectedQuizIdx = i; renderHome(); });
+        container.appendChild(card);
+      });
+    }
+
+    /* ── Start ── */
+    function startQuiz() {
+      currentQuiz = QUIZZES[selectedQuizIdx];
+      currentQ    = 0;
+      score       = 0;
+      startTime   = Date.now();
+      answered    = false;
+      showScreen('quiz');
+      startTimer();
+      renderQuestion();
+    }
+
+    /* ── Timer ── */
+    function startTimer() {
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        const elapsed = Math.floor((Date.now() - startTime) / 1000);
+        const m = Math.floor(elapsed / 60), s = elapsed % 60;
+        const badge = document.getElementById('timer-badge');
+        badge.textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+        badge.className = 'timer-badge' + (elapsed > 120 ? ' warn' : '');
+      }, 500);
+    }
+
+    /* ── Render question ── */
+    function renderQuestion() {
+      answered = false;
+      const q   = currentQuiz.questions[currentQ];
+      const total = currentQuiz.questions.length;
+      const pct = (currentQ / total) * 100;
+
+      document.getElementById('progress-label').textContent = `Question ${currentQ + 1} of ${total}`;
+      document.getElementById('progress-fill').style.width  = pct + '%';
+      document.getElementById('q-meta').textContent = `${currentQuiz.title} • Q${currentQ + 1}`;
+      document.getElementById('q-text').textContent = q.q;
+      document.getElementById('feedback-msg').textContent = '';
+      document.getElementById('feedback-msg').className = 'feedback-msg';
+
+      const opts = document.getElementById('options');
+      opts.innerHTML = '';
+      const letters = ['A','B','C','D'];
+      q.options.forEach((opt, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'option-btn';
+        btn.innerHTML = `<span class="opt-letter">${letters[i]}</span>${opt}`;
+        btn.addEventListener('click', () => selectAnswer(i, q.answer, btn));
+        opts.appendChild(btn);
+      });
+    }
+
+    /* ── Select answer ── */
+    function selectAnswer(idx, correct, btn) {
+      if (answered) return;
+      answered = true;
+
+      const allBtns = document.querySelectorAll('.option-btn');
+      allBtns.forEach(b => b.disabled = true);
+
+      const feedback = document.getElementById('feedback-msg');
+
+      if (idx === correct) {
+        btn.classList.add('correct');
+        score++;
+        feedback.textContent = '✓ Correct!';
+        feedback.className = 'feedback-msg ok';
+      } else {
+        btn.classList.add('wrong');
+        allBtns[correct].classList.add('correct');
+        feedback.textContent = '✗ Incorrect — the correct answer is highlighted.';
+        feedback.className = 'feedback-msg err';
+      }
+
+      setTimeout(() => {
+        currentQ++;
+        if (currentQ < currentQuiz.questions.length) {
+          renderQuestion();
+        } else {
+          showResult();
+        }
+      }, 1200);
+    }
+
+    /* ── Result ── */
+    function showResult() {
+      clearInterval(timerInterval);
+      showScreen('result');
+
+      const total   = currentQuiz.questions.length;
+      const elapsed = Math.floor((Date.now() - startTime) / 1000);
+      const pct     = Math.round((score / total) * 100);
+      const passed  = pct >= currentQuiz.pass;
+
+      const m = Math.floor(elapsed / 60), s = elapsed % 60;
+      const timeStr = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+
+      document.getElementById('result-icon').textContent  = passed ? '🎉' : '😢';
+      document.getElementById('result-title').textContent = passed ? 'You Passed!' : 'You Failed';
+      document.getElementById('result-sub').textContent   = passed
+        ? `Great job on the ${currentQuiz.title} quiz!`
+        : `You need ${currentQuiz.pass}% to pass. Keep practicing!`;
+
+      document.getElementById('stat-score').textContent = `${score}/${total}`;
+      document.getElementById('stat-time').textContent  = timeStr;
+      document.getElementById('stat-pct').textContent   = pct + '%';
+    }
+
+    /* ── Share ── */
+    function shareTwitter() {
+      const total = currentQuiz.questions.length;
+      const pct   = Math.round((score / total) * 100);
+      const elapsed = Math.floor((Date.now() - startTime) / 1000);
+      const m = Math.floor(elapsed / 60), s = elapsed % 60;
+      const text = `I scored ${score}/${total} (${pct}%) on the "${currentQuiz.title}" quiz in ${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}! 🧠 #QuizApp`;
+      window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, '_blank');
+    }
+
+    function copyResult() {
+      const total = currentQuiz.questions.length;
+      const pct   = Math.round((score / total) * 100);
+      const elapsed = Math.floor((Date.now() - startTime) / 1000);
+      const m = Math.floor(elapsed / 60), s = elapsed % 60;
+      const text = `Quiz: ${currentQuiz.title}\nScore: ${score}/${total} (${pct}%)\nTime: ${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+      navigator.clipboard.writeText(text).then(() => {
+        const btn = event.target;
+        btn.textContent = '✓ Copied!';
+        setTimeout(() => btn.textContent = '📋 Copy Result', 1500);
+      });
+    }
+
+    function goHome() {
+      clearInterval(timerInterval);
+      showScreen('home');
+      renderHome();
+    }
+
+    function retryQuiz() {
+      startQuiz();
+    }
+
+    /* ── Init ── */
+    renderHome();
+  </script>
+</body>
+</html>
